@@ -1,0 +1,103 @@
+FARACH   10 HEURES DEBUT 3 ADULTE 2 ENFANT,
+PIERRE   10 HEURES DEBUT 3 ADULTE,
+RONALDO  6 HEURES DEBUT 2 ADULTE,
+MESSI    10 HEURES DEBUT 0 ADULTE,
+NEYMAR   10 HEURES DEBUT 55 ADULTE,
+FARACH   & 10 HEURES DEBUT 2 ADULTE,
+FARACH   14 HEURES FIN;
+
+MBAPPE   9 HEURES DEBUT 3 ENFANT,
+MBAPPE   22 HEURES FIN;
+
+ZIDANE   10 HEURES DEBUT 5 ,
+ZIDANE   10 HEURES DEBUT 5 ADULTE 2 ENFANT,
+ZIDANE   9 HEURES FIN;
+
+/
+
+****************************************************************************
+* FICHIER DE TEST - AUTOMATE VELO
+****************************************************************************
+
+But : Tester l'automate avec des cas valides et des erreurs (lexicales,
+      syntaxiques, sémantiques) et vérifier la reprise sur séparateurs
+
+----------------------------------------------------------------------------
+JOUR 1
+----------------------------------------------------------------------------
+
+1. FARACH 10 HEURES DEBUT 3 ADULTE 2 ENFANT,
+   -> OK : location normale
+
+2. PIERRE 10 HEURES DEBUT 3 ADULTE,
+   -> OK : que des adultes (enfant optionnel)
+
+3. RONALDO 6 HEURES DEBUT 2 ADULTE,
+   -> ERREUR : heure 6 < 8 (doit être entre 8 et 19)
+   -> Doit être ignoré, continuer sur virgule
+
+4. MESSI 10 HEURES DEBUT 0 ADULTE,
+   -> ERREUR : quantité nulle
+   -> Ignoré
+
+5. NEYMAR 10 HEURES DEBUT 55 ADULTE,
+   -> ERREUR : trop de vélos (55 > stock de 50)
+   -> Ignoré
+
+6. FARACH & 10 HEURES DEBUT 2 ADULTE,
+   -> ERREUR LEXICALE : caractère '&' non reconnu
+   -> Doit reprendre sur virgule
+
+7. FARACH 14 HEURES FIN;
+   -> OK : restitution, fin du jour 1
+
+----------------------------------------------------------------------------
+JOUR 2
+----------------------------------------------------------------------------
+
+8. MBAPPE 9 HEURES DEBUT 3 ENFANT,
+   -> OK : location enfants seulement
+
+9. MBAPPE 22 HEURES FIN;
+   -> ERREUR : heure 22 > 19
+   -> Ignoré, mais le jour 2 doit quand même se terminer avec ;
+
+----------------------------------------------------------------------------
+JOUR 3
+----------------------------------------------------------------------------
+
+10. ZIDANE 10 HEURES DEBUT 5 ,
+    -> ERREUR SYNTAXIQUE : manque ADULTE ou ENFANT après le nombre
+    -> Doit reprendre sur virgule
+
+11. ZIDANE 10 HEURES DEBUT 5 ADULTE 2 ENFANT,
+    -> OK : après l'erreur, location correcte
+
+12. ZIDANE 9 HEURES FIN;
+    -> OK : restitution
+
+----------------------------------------------------------------------------
+FIN
+----------------------------------------------------------------------------
+
+13. /
+    -> Fin de l'analyse
+    -> Doit afficher le bilan final
+
+----------------------------------------------------------------------------
+RESULTAT ATTENDU
+----------------------------------------------------------------------------
+
+- Le programme doit aller jusqu'au bout (jusqu'au /)
+- Les erreurs non fatales ne doivent pas arrêter le programme
+- Les opérations correctes sont comptabilisées
+- Le bilan final s'affiche normalement
+
+----------------------------------------------------------------------------
+RESUME DES TESTS
+----------------------------------------------------------------------------
+
+Operations valides : 1, 2, 7, 8, 11, 12
+Erreurs lexicales : 6 (caractère &)
+Erreurs syntaxiques : 10 (virgule au mauvais endroit)
+Erreurs sémantiques : 3, 4, 5, 9 (heure hors plage, quantité nulle, stock)

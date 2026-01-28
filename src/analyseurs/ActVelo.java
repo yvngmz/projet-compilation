@@ -2,315 +2,434 @@ package analyseurs;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
-import libIO.*;
-
-import main.InfosClient;
+import libIO.Lecture;
 import main.BaseDeLoc;
 
 /**
  * La classe ActVelo met en oeuvre les actions de l'automate d'analyse
  * syntaxique des locations de vélos
- * 
- * @author //TODO compléter les noms du trinôme
+ *
+ *
+ * @author PIERRE Antony, FARACH Mohamed-Zakaria
  *         janvier 2026
  */
-
 public class ActVelo extends AutoVelo {
-	// TODO à compléter
 
-	// Raccourci d'accès à l'analyseur lexical
-	private final LexVelo analyseurLexical = (LexVelo) this.getAnalyseurLexical();
+	/** Référence vers l'analyseur lexical pour accès aux valeurs */
+	private final LexVelo lexical = (LexVelo) this.getAnalyseurLexical();
 
-	/** Table des actions */
-	// TODO compléter la table ACTION
-	private final int[][] ACTION = {
-			// Etat ADULTE DEBUT ENFANT FIN HEURES IDENT NBENTIER VIRG PTVIRG BARRE AUTRES
-			/* 0 */ { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-			/* 1 */ { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-			/* 2 */ { -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1 },
-			/* ... {...} */
+	/** Table des transitions actions */
+	private final int[][] ACTIONS = {
+		// Etats: ADULTE DEBUT ENFANT FIN HEURES IDENT NBENTIER VIRG PTVIRG BARRE AUTRES
+		/* 0 */  {  -1,   -1,   -1,  -1,  -1,    0,     -1,   -1,   -1,   11,   -1 },
+		/* 1 */  {  -1,    2,   -1,   6,  -1,   -1,      1,   -1,   -1,   -1,   -1 },
+		/* 2 */  {  -1,   -1,   -1,  -1,  -1,   -1,     -1,   -1,   -1,   -1,   -1 },
+		/* 3 */  {  -1,    2,   -1,   6,  -1,   -1,     -1,   -1,   -1,   -1,   -1 },
+		/* 4 */  {  -1,   -1,   -1,  -1,  -1,   -1,      3,   -1,   -1,   -1,   -1 },
+		/* 5 */  {   4,   -1,    5,  -1,  -1,   -1,     -1,   -1,   -1,   -1,   -1 },
+		/* 6 */  {  -1,   -1,   -1,  -1,  -1,   -1,      3,    7,    8,   -1,   -1 },
+		/* 7 */  {  -1,   -1,   -1,  -1,  -1,   -1,     -1,    7,    8,   -1,   -1 },
+		/* 8 */  {  -1,   -1,    5,  -1,  -1,   -1,     -1,   -1,   -1,   -1,   -1 },
+		/* 9 */  {  -1,   -1,   -1,  -1,  -1,   -1,     -1,   -1,   10,   -1,   -1 },
+		/*10 */  {  -1,   -1,   -1,  -1,  -1,    0,     -1,   -1,   -1,   -1,   -1 },
+		/*11 */  {  -1,   -1,   -1,  -1,  -1,    0,     -1,   -1,   -1,   11,   -1 },
+		/*12 */  {  -1,   -1,   -1,  -1,  -1,   -1,     -1,   12,   13,   14,   -1 },
+		/*13 */  {  -1,   -1,   -1,  -1,  -1,   -1,     -1,   -1,   -1,   -1,   -1 }
 	};
 
-	/** Nombre de vélos initialement disponibles */
-	private static final int MAX_VELOS_ADULTES = 50;
-	private static final int MAX_VELOS_ENFANT = 20;
+	/** Stocks initiaux de vélos disponibles */
+	private static final int STOCK_ADULTES = 50;
+	private static final int STOCK_ENFANTS = 20;
 
-	/** Ensemble des locations en cours (non terminées) */
-	private final BaseDeLoc maBaseDeLoc;
+	/** Collection des locations en cours */
+	private final BaseDeLoc baseLocations;
 
-	/** Ensemble des clients différents vus, pour chaque jour */
-	private final ArrayList<Set<Integer>> clientsParJour;
+	/** Suivi des clients uniques par journée */
+	private final ArrayList<Set<Integer>> clientsParJournee;
 
-	// Rappel: chaque validation correspond à un jour différent
-	// jourCourant correspond à la validation en cours d'analyse
-	private int jourCourant;
+	/** Index de la journée en cours de traitement */
+	private int indexJournee;
 
-	// Rappel: chaque validation est composée de plusieurs opérations
-	// nbOperationTotales comptabilise toutes les opérations contenues dans la
-	// donnée à analyser, erronées ou non
-	private int nbOperationTotales;
+	/** Compteurs de statistiques */
+	private int compteurTotal;
+	private int compteurValides;
 
-	// nbOperationCorrectes comptabilise toutes les opérations sans erreur
-	// contenues dans la donnée à analyser
-	private int nbOperationCorrectes;
-
-	// Variables pour l'opération en cours
-	private String nomClientCourant;
-	private int heureDebutCourante;
-	private int qteAdulteCourante;
-	private int qteEnfantCourante;
-
-	// Stocks de vélos disponibles
+	// ---------- Variables temporaires pour analyse ----------
+	/** Stocks actuels disponibles */
 	private int velosAdultesDispos;
 	private int velosEnfantsDispos;
 
-	// Affluence
-	private int jourMaxAffluence;
-	private int maxClientsServis;
+	/** Client en cours de traitement */
+	private int idClient;
+	private String chaineClient;
 
-	// Type d'opération
-	private boolean estOperationDebut;
+	/** Gestion horaire */
+	private boolean horaireSpecifie;
+	private int valeurHoraire;
 
-	// Compteurs finaux
-	private int totalVelosAdultesManquants;
-	private int totalVelosEnfantsManquants;
+	/** Quantités en cours de lecture */
+	private int quantiteLue;
+	private int demandesAdultes;
+	private int demandesEnfants;
 
-	/**
-	 * Constructeur classe ActVelo
-	 * 
-	 * @param flot donnée à analyser
-	 */
-	public ActVelo(InputStream flot) {
-		super(flot);
-		clientsParJour = new ArrayList<>();
-		maBaseDeLoc = new BaseDeLoc();
+	// ---------- Structure interne pour location ----------
+	private static final class Location {
+		final int identifiant;
+		final String nom;
+		final int jourDepart;
+		final int heureDepart;
+		final int velosAdultes;
+		final int velosEnfants;
+
+		Location(int id, String n, int jDep, int hDep, int vA, int vE) {
+			this.identifiant = id;
+			this.nom = n;
+			this.jourDepart = jDep;
+			this.heureDepart = hDep;
+			this.velosAdultes = vA;
+			this.velosEnfants = vE;
+		}
 	}
 
+	/** Map des locations actives (numéro client -> location) */
+	private final Map<Integer, Location> locationsActives = new HashMap<>();
+
 	/**
-	 * Définition de la méthode abstraite getAction de Automate
-	 * 
-	 * @param etat  code de l'état courant
-	 * @param unite code de l'unité lexicale courante
-	 * @return code de l'action à exécuter
-	 **/
+	 * Initialise le parseur avec le flux d'entrée
+	 *
+	 * @param fluxEntree Le flux contenant les données à analyser
+	 */
+	public ActVelo(InputStream fluxEntree) {
+		super(fluxEntree);
+		clientsParJournee = new ArrayList<>();
+		baseLocations = new BaseDeLoc();
+	}
+
 	@Override
 	public final int getAction(int etat, int unite) {
-		return ACTION[etat][unite];
+		return ACTIONS[etat][unite];
 	}
 
-	/**
-	 * Définition de la méthode abstraite initAction de Automate
-	 */
 	@Override
 	public final void initAction() {
+		compteurValides = 0;
+		compteurTotal = 0;
+		indexJournee = 1;
 
-		// initialisations à effectuer avant les actions
-		nbOperationCorrectes = 0;
-		nbOperationTotales = 0;
-		jourCourant = 1;
+		clientsParJournee.clear();
+		clientsParJournee.add(0, new HashSet<>());
+		clientsParJournee.add(1, new HashSet<>());
 
-		// initialisation des clients du premier jour
-		// NB: le jour 0 n'est pas utilisé
-		clientsParJour.add(0, new HashSet<>());
-		clientsParJour.add(1, new HashSet<>());
+		velosAdultesDispos = STOCK_ADULTES;
+		velosEnfantsDispos = STOCK_ENFANTS;
 
-		// Stocks de vélos
-		velosAdultesDispos = MAX_VELOS_ADULTES;
-		velosEnfantsDispos = MAX_VELOS_ENFANT;
-
-		// Variables de travail
-		nomClientCourant = null;
-		heureDebutCourante = 0;
-		qteAdulteCourante = 0;
-		qteEnfantCourante = 0;
-		estOperationDebut = false;
-
-		// Affluence
-		jourMaxAffluence = 1;
-		maxClientsServis = 0;
-
-		// Compteurs finaux
-		totalVelosAdultesManquants = 0;
-		totalVelosEnfantsManquants = 0;
+		locationsActives.clear();
+		reinitialiserTransaction();
 	}
 
-	/**
-	 * Définition de la méthode abstraite faireAction de Automate
-	 * 
-	 * @param etat  code de l'état courant
-	 * @param unite code de l'unité lexicale courante
-	 **/
 	@Override
 	public final void faireAction(int etat, int unite) {
-		executer(ACTION[etat][unite]);
+		executerAction(ACTIONS[etat][unite]);
 	}
 
 	/**
-	 * Exécution d'une action
-	 * 
-	 * @param numAction numéro de l'action à exécuter
+	 * Dispatch vers la méthode appropriée selon le numéro d'action
 	 */
-	private final void executer(int numAction) {
+	private final void executerAction(int codeAction) {
 
-		switch (numAction) {
-			case -1: // Action vide
+		switch (codeAction) {
+			case -1:
 				break;
 
-			case 0: // Enregistrer le nom du client
-				nomClientCourant = analyseurLexical.chaineIdent(analyseurLexical.getnumIdCourant());
-				clientsParJour.get(jourCourant).add(analyseurLexical.getnumIdCourant());
-				nbOperationTotales++;
-				break;
+			case 0: {
+				idClient = lexical.getnumIdCourant();
+				chaineClient = lexical.chaineIdent(idClient);
 
-			case 1: // Enregistrer l'heure
-				heureDebutCourante = analyseurLexical.getvalEnt();
+				horaireSpecifie = false;
+				valeurHoraire = -1;
+				quantiteLue = 0;
+				demandesAdultes = 0;
+				demandesEnfants = 0;
 				break;
+			}
 
-			case 2: // Marquer début de location
-				estOperationDebut = true;
-				qteAdulteCourante = 0;
-				qteEnfantCourante = 0;
+			case 1: {
+				valeurHoraire = lexical.getvalEnt();
+				horaireSpecifie = true;
 				break;
+			}
 
-			case 3: // Enregistrer quantité vélos adultes
-				qteAdulteCourante = analyseurLexical.getvalEnt();
+			case 2: {
+				if (!horaireSpecifie) {
+					valeurHoraire = 8;
+					horaireSpecifie = true;
+				}
+				quantiteLue = 0;
+				demandesAdultes = 0;
+				demandesEnfants = 0;
 				break;
+			}
 
-			case 4: // Marquer fin de location
-				estOperationDebut = false;
-				nbOperationTotales++;
+			case 3: {
+				quantiteLue = lexical.getvalEnt();
 				break;
+			}
 
-			case 5: // Créer nouvelle location (après DEBUT + séparateur)
-				if (heureDebutCourante == 0) {
-					heureDebutCourante = 8;
-				}
-				if (heureDebutCourante < 8 || heureDebutCourante > 19) {
-					erreur(NONFATALE, "Heure " + heureDebutCourante + " hors de [8..19]");
-					break;
-				}
-				if (qteAdulteCourante == 0 && qteEnfantCourante == 0) {
-					erreur(NONFATALE, "Nombre de vélos nul pour " + nomClientCourant);
-					break;
-				}
-				if (qteAdulteCourante > velosAdultesDispos || qteEnfantCourante > velosEnfantsDispos) {
-					erreur(NONFATALE, "Stock insuffisant pour " + nomClientCourant);
-					break;
-				}
-				maBaseDeLoc.enregistrerLoc(nomClientCourant, jourCourant, heureDebutCourante,
-					qteAdulteCourante, qteEnfantCourante);
-				velosAdultesDispos -= qteAdulteCourante;
-				velosEnfantsDispos -= qteEnfantCourante;
-				nbOperationCorrectes++;
-				if (clientsParJour.get(jourCourant).size() > maxClientsServis) {
-					maxClientsServis = clientsParJour.get(jourCourant).size();
-					jourMaxAffluence = jourCourant;
-				}
+			case 4: {
+				demandesAdultes = quantiteLue;
 				break;
+			}
 
-			case 6: // Finaliser location (après FIN + séparateur)
-				InfosClient infosClient = maBaseDeLoc.getInfosClient(nomClientCourant);
-				if (infosClient == null) {
-					erreur(FATALE, "Client " + nomClientCourant + " n'a pas de location en cours");
-					break;
-				}
-				if (heureDebutCourante == 0) {
-					heureDebutCourante = 19;
-				}
-				if (infosClient.jourEmprunt == jourCourant && heureDebutCourante < infosClient.heureDebut) {
-					erreur(FATALE, "Heure de fin " + heureDebutCourante + " < heure de début " +
-						infosClient.heureDebut);
-					break;
-				}
-				if (heureDebutCourante < 8 || heureDebutCourante > 19) {
-					erreur(NONFATALE, "Heure " + heureDebutCourante + " hors de [8..19]");
-					break;
-				}
-				int duree = calculDureeLoc(infosClient.jourEmprunt, infosClient.heureDebut,
-					jourCourant, heureDebutCourante);
-				int montant = (duree * infosClient.qteAdulte * 4) + (duree * infosClient.qteEnfant * 2);
-				Ecriture.ecrireStringln("Le client:  " + nomClientCourant + "  doit payer : " + montant +
-					" euros pour " + infosClient.qteAdulte + " vélo(s) adulte et " +
-					infosClient.qteEnfant + " vélo(s) enfant ");
-				velosAdultesDispos += infosClient.qteAdulte;
-				velosEnfantsDispos += infosClient.qteEnfant;
-				maBaseDeLoc.supprimerClient(nomClientCourant);
-				nbOperationCorrectes++;
-				if (clientsParJour.get(jourCourant).size() > maxClientsServis) {
-					maxClientsServis = clientsParJour.get(jourCourant).size();
-					jourMaxAffluence = jourCourant;
-				}
+			case 5: {
+				demandesEnfants = quantiteLue;
 				break;
+			}
 
-			case 7: // Bilan journalier (PTVIRG)
-				Ecriture.ecrireStringln("********************************************************************************");
-				Ecriture.ecrireStringln("BILAN DU JOUR  " + jourCourant);
-				maBaseDeLoc.afficherLocationsEnCours();
-				for (InfosClient client : maBaseDeLoc.getTableFiches()) {
-					int dureeBilan = calculDureeLoc(client.jourEmprunt, client.heureDebut,
-						jourCourant, 19);
-					int montantBilan = (dureeBilan * client.qteAdulte * 4) +
-						(dureeBilan * client.qteEnfant * 2);
-					Ecriture.ecrireStringln("Le client:  " + client.nomClient + "  doit payer : " +
-						montantBilan + " euros pour " + client.qteAdulte + " vélo(s) adulte et " +
-						client.qteEnfant + " vélo(s) enfant ");
-				}
-				jourCourant++;
-				clientsParJour.add(new HashSet<>());
+			case 6: {
+				traiterRestitution();
 				break;
+			}
 
-			case 8: // Bilan final (BARRE)
-				totalVelosAdultesManquants = 0;
-				totalVelosEnfantsManquants = 0;
-				for (InfosClient client : maBaseDeLoc.getTableFiches()) {
-					totalVelosAdultesManquants += client.qteAdulte;
-					totalVelosEnfantsManquants += client.qteEnfant;
-				}
-				Ecriture.ecrireStringln("**************************** BILAN FINAL ***************************************");
-				Ecriture.ecrireStringln("Nombre de vélos adulte manquants :  " + totalVelosAdultesManquants);
-				Ecriture.ecrireStringln("Nombre de vélos enfant manquants :  " + totalVelosEnfantsManquants);
-				Ecriture.ecrireStringln("Opérations correctes : " + nbOperationCorrectes +
-					" - Nombre total d'opérations : " + nbOperationTotales);
-				Ecriture.ecrireStringln("\nVoici les clients qui doivent encore rendre des vélos\n");
-				maBaseDeLoc.afficherLocationsEnCours();
-				Ecriture.ecrireStringln("**************************** BILAN AFFLUENCE ***********************************");
-				Ecriture.ecrireStringln("Le jour de plus grande affluence est : " + jourMaxAffluence +
-					"  avec " + maxClientsServis + " clients servis");
+			case 7: {
+				validerDebutLocation(false);
 				break;
+			}
+
+			case 8: {
+				validerDebutLocation(true);
+				break;
+			}
+
+			case 10: {
+				afficherBilanJournalier();
+				passerJourneeSuivante();
+				break;
+			}
+
+			case 11: {
+				afficherBilanFinal();
+				break;
+			}
+
+			case 12: {
+				compteurTotal++;
+				reinitialiserTransaction();
+				break;
+			}
+
+			case 13: {
+				compteurTotal++;
+				afficherBilanJournalier();
+				passerJourneeSuivante();
+				reinitialiserTransaction();
+				break;
+			}
+
+			case 14: {
+				compteurTotal++;
+				afficherBilanFinal();
+				break;
+			}
 
 			default:
-				Lecture.attenteSurLecture("action " + numAction + " non prévue");
+				Lecture.attenteSurLecture("action inconnue : " + codeAction);
 		}
 	}
 
-	/**
-	 * Calcul de la durée d'une location
-	 *
-	 * @param jourDebutLoc  numéro du jour de début de la location à partir de 1
-	 * @param heureDebutLoc heure du début de la location, entre 8 et 19
-	 * @param jourFinLoc    numéro du jour de la fin de la location à partir de 1
-	 * @param heureFinLoc   heure de fin de la location, entre 8 et 19
-	 * @return nombre d'heures comptabilisées pour la location
-	 *         (les heures de nuit entre 19h et 8h ne sont pas comptabilisées)
-	 */
-	private final int calculDureeLoc(int jourDebutLoc, int heureDebutLoc, int jourFinLoc, int heureFinLoc) {
-		int duree = 0;
-		if (jourDebutLoc == jourFinLoc) { // vélos rendus le jour de l'emprunt
-			if (heureFinLoc != heureDebutLoc) {
-				duree = heureFinLoc - heureDebutLoc;
-			} else {
-				duree = 1;
-			}
-		} else { // vélos rendus après le jour d'emprunt (duree négative interdite)
-			duree = 19 - heureDebutLoc; // duree du premier jour
-			duree = duree + (heureFinLoc - 8); // ajout de la duree du dernier jour
-			if (jourFinLoc > jourDebutLoc + 1) { // plus 11h ouvrées par jour intermediaire
-				duree = duree + 11 * (jourFinLoc - jourDebutLoc - 1);
+
+
+	private void reinitialiserTransaction() {
+		idClient = -1;
+		chaineClient = null;
+		horaireSpecifie = false;
+		valeurHoraire = -1;
+		quantiteLue = 0;
+		demandesAdultes = 0;
+		demandesEnfants = 0;
+	}
+
+	private boolean estHoraireValide(int h) {
+		return h >= 8 && h <= 19;
+	}
+
+	private void garantirCapaciteJournees() {
+		while (clientsParJournee.size() <= indexJournee) {
+			clientsParJournee.add(new HashSet<>());
+		}
+	}
+
+	private void enregistrerClientPresent(int id) {
+		garantirCapaciteJournees();
+		clientsParJournee.get(indexJournee).add(id);
+	}
+
+	private void validerDebutLocation(boolean clotureJournee) {
+
+		compteurTotal++;
+
+		int heureDepart = valeurHoraire;
+
+		if (!estHoraireValide(heureDepart)) {
+			reinitialiserTransaction();
+			return;
+		}
+		if (demandesAdultes + demandesEnfants == 0) {
+			reinitialiserTransaction();
+			return;
+		}
+		if (demandesAdultes > velosAdultesDispos || demandesEnfants > velosEnfantsDispos) {
+			reinitialiserTransaction();
+			return;
+		}
+
+		enregistrerClientPresent(idClient);
+
+		Location nouvLoc = new Location(idClient, chaineClient, indexJournee, heureDepart,
+										  demandesAdultes, demandesEnfants);
+		locationsActives.put(idClient, nouvLoc);
+
+		velosAdultesDispos -= demandesAdultes;
+		velosEnfantsDispos -= demandesEnfants;
+
+		compteurValides++;
+		reinitialiserTransaction();
+
+		if (clotureJournee) {
+			afficherBilanJournalier();
+			passerJourneeSuivante();
+		}
+	}
+
+	private void traiterRestitution() {
+
+		compteurTotal++;
+
+		int heureFin = horaireSpecifie ? valeurHoraire : 19;
+
+		if (!estHoraireValide(heureFin)) {
+			reinitialiserTransaction();
+			return;
+		}
+
+		Location locEnCours = locationsActives.get(idClient);
+
+		if (locEnCours == null) {
+			reinitialiserTransaction();
+			return;
+		}
+
+		if (locEnCours.jourDepart == indexJournee && heureFin < locEnCours.heureDepart) {
+			erreur(FATALE, "ERREUR FATALE : restitution à " + heureFin + "h avant début (" +
+				   locEnCours.heureDepart + "h) même jour");
+			return;
+		}
+
+		enregistrerClientPresent(idClient);
+
+		int dureeTotale = calculerDuree(locEnCours.jourDepart, locEnCours.heureDepart,
+										  indexJournee, heureFin);
+
+		int tarifHoraire = 4 * locEnCours.velosAdultes + 2 * locEnCours.velosEnfants;
+		int montantDu = dureeTotale * tarifHoraire;
+
+		System.out.println("Client: " + locEnCours.nom.toUpperCase()
+				+ " - à payer : " + montantDu + " euros ("
+				+ locEnCours.velosAdultes + " adulte(s), "
+				+ locEnCours.velosEnfants + " enfant(s))");
+
+		velosAdultesDispos += locEnCours.velosAdultes;
+		velosEnfantsDispos += locEnCours.velosEnfants;
+
+		locationsActives.remove(idClient);
+
+		compteurValides++;
+		reinitialiserTransaction();
+	}
+
+	private void afficherBilanJournalier() {
+
+		System.out.println("******************************************************************************");
+		System.out.println("BILAN DU JOUR " + indexJournee);
+		System.out.println("CLIENT JOUR HEURE_DEBUT ADULTE ENFANT");
+		System.out.println("--------------- ---- ---------- ------ ------");
+
+		for (Location loc : locationsActives.values()) {
+			System.out.printf("%-15s %4d %10d %6d %6d%n",
+					loc.nom.toUpperCase(), loc.jourDepart, loc.heureDepart,
+					loc.velosAdultes, loc.velosEnfants);
+		}
+
+		System.out.println("Vélos adultes manquants : " + (STOCK_ADULTES - velosAdultesDispos));
+		System.out.println("Vélos enfants manquants : " + (STOCK_ENFANTS - velosEnfantsDispos));
+		System.out.println("Opérations valides : " + compteurValides +
+						  " / Total : " + compteurTotal);
+
+		System.out.println("Locations encore en cours :");
+		System.out.println("CLIENT JOUR HEURE_DEBUT ADULTE ENFANT");
+		System.out.println("--------------- ---- ---------- ------ ------");
+
+		for (Location loc : locationsActives.values()) {
+			System.out.printf("%-15s %4d %10d %6d %6d%n",
+					loc.nom.toUpperCase(), loc.jourDepart, loc.heureDepart,
+					loc.velosAdultes, loc.velosEnfants);
+		}
+	}
+
+	private void afficherBilanFinal() {
+
+		int adultesNonRendus = STOCK_ADULTES - velosAdultesDispos;
+		int enfantsNonRendus = STOCK_ENFANTS - velosEnfantsDispos;
+
+		int jourPic = 1;
+		int maxClients = 0;
+		for (int j = 1; j < clientsParJournee.size(); j++) {
+			int nb = clientsParJournee.get(j).size();
+			if (nb > maxClients) {
+				maxClients = nb;
+				jourPic = j;
 			}
 		}
-		return duree;
+
+		System.out.println("**************************** BILAN AFFLUENCE **********************************");
+		System.out.println("Vélos adultes non rendus : " + adultesNonRendus);
+		System.out.println("Vélos enfants non rendus : " + enfantsNonRendus);
+		System.out.println("Journée la plus fréquentée : " + jourPic + " (" + maxClients + " clients)");
+		System.out.println("Opérations valides : " + compteurValides +
+						  " / Total : " + compteurTotal);
+	}
+
+	private void passerJourneeSuivante() {
+		indexJournee++;
+		garantirCapaciteJournees();
+		reinitialiserTransaction();
+	}
+
+	/**
+	 * Calcul du temps de location en heures facturées
+	 * (algorithme fourni dans le squelette de base)
+	 */
+	private final int calculerDuree(int jDep, int hDep, int jFin, int hFin) {
+		int resultat = 0;
+
+		if (jDep == jFin) {
+			if (hFin != hDep) {
+				resultat = hFin - hDep;
+			} else {
+				resultat = 1;
+			}
+		} else {
+			resultat = 19 - hDep;
+			resultat = resultat + (hFin - 8);
+			if (jFin > jDep + 1) {
+				resultat = resultat + 11 * (jFin - jDep - 1);
+			}
+		}
+
+		return resultat;
 	}
 }
